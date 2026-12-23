@@ -3,7 +3,9 @@
  *
  * Body: { prompt } (new search, read by AI) or { intent } (traveller edited the trip bar: no AI, just re-match)
  *       + { sessionId?, honeypot? }
- * Reply: { intent: TripIntent, packages: PlannerMatch[], understood, activityId, liveMode: 'live'|'sample'|'off' }
+ * Reply: { intent: TripIntent, packages: PlannerMatch[], details: {id → PackageDetail}, facts: {id → MatchFacts},
+ *         catalogSize, understood, activityId, liveMode: 'live'|'sample'|'off' }
+ * The page shows ONE package at a time (best first, "show me another match" for the next), in full.
  * The page then calls /api/ai-search/flights and /api/ai-search/hotels with the intent, in parallel.
  */
 export const dynamic = 'force-dynamic'
@@ -15,6 +17,7 @@ import { clientIp, logPlannerActivity } from '@/lib/planner/records'
 import { isRateLimited } from '@/lib/spamGuard'
 import { parseTrip, sanitizeIntent } from '@/lib/travelSearch/intent'
 import { liveSearchMode } from '@/lib/travelSearch/serpapi'
+import { loadPackageDetails, matchFacts } from '@/lib/travelSearch/packageDetail'
 import type { TripIntent } from '@/lib/travelSearch/types'
 import { diversify, sanitisePrefs, toLite, understoodLine } from '../../tailored-travel/_lib/plannerServer'
 
@@ -74,9 +77,22 @@ export async function POST(req: Request) {
     }
 
     const prefs = packagePrefs(intent)
+    // Only ONE package is shown at a time, so what they explicitly asked for ("private pool villa", "honeymoon")
+    // must decide the winner — the shared planner score only takes 3 points off for a missing wish.
     const scored = scorePackages(packages, prefs)
+      .map((p) => {
+        const f = matchFacts(p, intent)
+        const hits = f.wishes.filter((w) => w.hit).length
+        const adj = p.score + hits * 5 - (f.wishes.length - hits) * 6 + (f.occasionHit === true ? 3 : f.occasionHit === false ? -3 : 0)
+        return { ...p, adj }
+      })
+      // Sort on the uncapped score so two "100%" trips still rank by fit (exact nights beat cheaper)
+      .sort((a, b) => b.adj - a.adj || Math.abs(a.nights - intent.nights) - Math.abs(b.nights - intent.nights) || a.pricePerPerson - b.pricePerPerson)
+      .map(({ adj, ...p }) => ({ ...p, score: Math.max(1, Math.min(100, adj)) }))
     const picked = prefs.destinations?.length ? scored.slice(0, PACKAGE_LIMIT) : diversify(scored, PACKAGE_LIMIT)
     const results = picked.map((p) => toLite(p))
+    const details = await loadPackageDetails(picked)
+    const facts = Object.fromEntries(picked.map((p) => [p.id, matchFacts(p, intent, details[p.id]?.stayType)]))
     const understood = understoodLine(prefs)
 
     const activityId = await logPlannerActivity({
@@ -89,7 +105,7 @@ export async function POST(req: Request) {
       userAgent: req.headers.get('user-agent') || null,
     })
 
-    return NextResponse.json({ intent, packages: results, understood, activityId, liveMode: liveSearchMode() })
+    return NextResponse.json({ intent, packages: results, details, facts, catalogSize: packages.length, understood, activityId, liveMode: liveSearchMode() })
   } catch (err) {
     console.error('[ai-search/plan] failed:', (err as Error)?.message)
     return NextResponse.json({ error: 'We could not search right now. Please try again in a moment.' }, { status: 500 })

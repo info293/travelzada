@@ -11,10 +11,25 @@ const BADGE: Record<HotelBadge, { label: string; cls: string }> = {
   cheapest: { label: 'Lowest price', cls: 'bg-emerald-600 text-white' },
 }
 
-export default function HotelCard({ hotel, badges, nights, onBook }: { hotel: HotelOption; badges: HotelBadge[]; nights: number; onBook: (h: HotelOption) => void }) {
+export default function HotelCard({
+  hotel,
+  badges,
+  nights,
+  onBook,
+  actionLabel,
+  selected,
+}: {
+  hotel: HotelOption
+  badges: HotelBadge[]
+  nights: number
+  onBook: (h: HotelOption) => void
+  /** e.g. "Choose" when the card is used as a picker */
+  actionLabel?: string
+  selected?: boolean
+}) {
   const total = hotel.totalPrice || hotel.pricePerNight * nights
   return (
-    <article className="group flex flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white transition-shadow hover:shadow-lg">
+    <article className={`group flex flex-col overflow-hidden rounded-2xl border bg-white transition-shadow hover:shadow-lg ${selected ? 'border-emerald-500 ring-2 ring-emerald-500/30' : 'border-gray-200'}`}>
       <div className="relative aspect-[16/10] overflow-hidden bg-gray-100">
         {hotel.image ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -76,7 +91,7 @@ export default function HotelCard({ hotel, badges, nights, onBook }: { hotel: Ho
             <p className="text-xs text-gray-500">{inr(total)} for {nights} night{nights === 1 ? '' : 's'}, incl. taxes</p>
           </div>
           <button type="button" onClick={() => onBook(hotel)} className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-bordeaux-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-bordeaux-700">
-            <MessageCircle className="h-4 w-4" /> Book
+            {actionLabel ? (selected ? '✓ Selected' : actionLabel) : <><MessageCircle className="h-4 w-4" /> Book</>}
           </button>
         </div>
       </div>

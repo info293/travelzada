@@ -18,12 +18,17 @@ export default function FlightCard({
   roundTrip,
   travellers,
   onBook,
+  actionLabel,
+  selected,
 }: {
   flight: FlightOption
   badges: FlightBadge[]
   roundTrip: boolean
   travellers: number
   onBook: (f: FlightOption) => void
+  /** e.g. "Choose this flight" when the card is used as a picker */
+  actionLabel?: string
+  selected?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const plus = dayDiff(flight.depart.time, flight.arrive.time)
@@ -33,7 +38,7 @@ export default function FlightCard({
       : `${flight.stops} stop${flight.stops > 1 ? 's' : ''} · ${flight.layovers.map((l) => `${l.id}${l.durationMin ? ` ${duration(l.durationMin)}` : ''}`).join(', ')}`
 
   return (
-    <article className={`rounded-2xl border bg-white transition-shadow hover:shadow-md ${badges.includes('best') ? 'border-bordeaux-200' : 'border-gray-200'}`}>
+    <article className={`rounded-2xl border bg-white transition-shadow hover:shadow-md ${selected ? 'border-emerald-500 ring-2 ring-emerald-500/30' : badges.includes('best') ? 'border-bordeaux-200' : 'border-gray-200'}`}>
       <div className="p-4 sm:p-5">
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2.5">
@@ -93,7 +98,7 @@ export default function FlightCard({
               Details <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? 'rotate-180' : ''}`} />
             </button>
             <button type="button" onClick={() => onBook(flight)} className="inline-flex items-center gap-1.5 rounded-xl bg-bordeaux-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-bordeaux-700">
-              <MessageCircle className="h-4 w-4" /> Book via expert
+              {actionLabel ? (selected ? '✓ Selected' : actionLabel) : <><MessageCircle className="h-4 w-4" /> Book via expert</>}
             </button>
           </div>
         </div>

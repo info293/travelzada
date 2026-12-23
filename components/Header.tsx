@@ -74,6 +74,7 @@ export default function Header() {
   // Static nav items
   const navItems = [
     { href: '/', label: 'Home' },
+    { href: '/packages', label: 'Packages' },
     { href: '/tailored-travel', label: 'AI Planner' },
     { href: '/ai-search', label: 'AI Search' },
     { href: '/destinations', label: 'Destinations' },
@@ -93,13 +94,14 @@ export default function Header() {
         pathname.startsWith('/ai-trip-planner/')
       )
     }
+    // A package's own page lives at /destinations/<destination>/<package> → that's "Packages";
+    // /destinations and /destinations/<destination> are "Destinations"
+    const isPackagePage = /^\/destinations\/[^/]+\/[^/]+/.test(pathname)
+    if (href === '/packages') {
+      return pathname === '/packages' || pathname.startsWith('/packages/') || isPackagePage
+    }
     if (href === '/destinations') {
-      return (
-        pathname === '/destinations' ||
-        pathname.startsWith('/destinations/') ||
-        pathname === '/packages' ||
-        pathname.startsWith('/packages/')
-      )
+      return (pathname === '/destinations' || pathname.startsWith('/destinations/')) && !isPackagePage
     }
     return pathname === href || pathname.startsWith(`${href}/`)
   }

@@ -124,3 +124,55 @@ export interface HotelSearchResult {
   /** Shown above the results when we had to loosen the search (no exact match) */
   note?: string
 }
+
+/* ───────────── The matched package, in full (AI Search "perfect match") ───────────── */
+
+export interface PackageDay {
+  day: number
+  title: string
+  description: string
+  activities: string[]
+}
+
+export interface PackageDetail {
+  id: string
+  code: string
+  name: string
+  destination: string
+  country: string
+  url: string
+  images: string[]
+  imageAlt: string
+  nights: number
+  days: number
+  pricePerPerson: number
+  stars: number
+  starLabel: string
+  stayType: string
+  mealPlan: string
+  transfer: string
+  overview: string
+  highlights: string[]
+  /** "Ubud: 2 Nights, Gili Air: 2 Nights" → [{ place: 'Ubud', nights: 2 }, …] */
+  stops: Array<{ place: string; nights: number | null }>
+  hotelNotes: string[]
+  itinerary: PackageDay[]
+  inclusions: string[]
+  exclusions: string[]
+  reviews: Array<{ name: string; content: string; date: string; rating: number | null }>
+  faqs: Array<{ question: string; answer: string }>
+  whyBook: Array<{ label: string; description: string }>
+  policies: { booking: string[]; payment: string[]; cancellation: string[] }
+  occasions: string[]
+  seasonality: string
+}
+
+/** How the package lines up with what they asked for (server-side, same rules as the scoring engine) */
+export interface MatchFacts {
+  destinationHit: boolean
+  /** Travel month is a good time to go (null = we don't know) */
+  seasonHit: boolean | null
+  /** null = they didn't mention an occasion */
+  occasionHit: boolean | null
+  wishes: Array<{ wish: string; hit: boolean }>
+}

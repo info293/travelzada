@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 export default function AiSearchPage() {
   return (
-    <main className="relative flex min-h-screen flex-col overflow-x-hidden bg-gray-50 pt-16 md:pt-24">
+    <main className="relative flex min-h-screen flex-col overflow-x-hidden bg-gray-50 pt-16 md:pt-[67px]">
       <Header />
       <AiSearch />
       <Footer />
