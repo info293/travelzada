@@ -50,7 +50,7 @@ class SerpApiError extends Error {
 async function serp(params: Record<string, string | undefined>): Promise<any> {
   const url = new URL(ENDPOINT)
   for (const [k, v] of Object.entries({ ...params, api_key: process.env.SERPAPI_API_KEY })) if (v !== undefined && v !== '') url.searchParams.set(k, v)
-  const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(35_000) })
+  const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(25_000) })
   const data = await res.json().catch(() => null)
   if (!res.ok) throw new SerpApiError(String(data?.error || `SerpApi HTTP ${res.status}`), res.status)
   return data

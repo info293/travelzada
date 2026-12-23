@@ -3,7 +3,7 @@
  * Body: { intent, activityId? }   Reply: HotelSearchResult (lib/travelSearch/types)
  */
 export const dynamic = 'force-dynamic'
-export const maxDuration = 60
+export const maxDuration = 120 // up to 3 SerpApi calls when the first search has no exact match
 
 import { NextResponse } from 'next/server'
 import { clientIp, notePlannerActivity } from '@/lib/planner/records'
