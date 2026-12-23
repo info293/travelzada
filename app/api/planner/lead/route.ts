@@ -14,7 +14,18 @@ import { isRateLimited, isSpamLead } from '@/lib/spamGuard'
 import { buildLeadNotificationEmail, sendMail } from '@/lib/mailer'
 import { sanitisePrefs, understoodLine } from '../../tailored-travel/_lib/plannerServer'
 
-const SOURCES = ['AI Planner', 'AI Planner – Smart search', 'AI Planner – Game'] as const
+const SOURCES = ['AI Planner', 'AI Planner – Smart search', 'AI Planner – Game', 'AI Search'] as const
+
+/** AI Search selection (flight / hotel / whole trip): keep it small and JSON-only */
+function cleanSelection(v: unknown): Record<string, unknown> | null {
+  if (!v || typeof v !== 'object') return null
+  try {
+    const json = JSON.stringify(v)
+    return json.length <= 6000 ? JSON.parse(json) : { summary: String((v as any).summary || '').slice(0, 300), truncated: true }
+  } catch {
+    return null
+  }
+}
 
 const str = (v: unknown, max = 200) => String(v ?? '').trim().slice(0, max)
 
@@ -71,7 +82,14 @@ export async function POST(req: Request) {
     : []
 
   const summary = understoodLine(prefs)
-  const notes = [query ? `Asked: "${query}"` : '', summary ? `Looking for: ${summary}` : ''].filter(Boolean).join('\n')
+  const selection = cleanSelection(body?.selection)
+  const notes = [
+    query ? `Asked: "${query}"` : '',
+    summary ? `Looking for: ${summary}` : '',
+    selection?.summary ? `Picked: ${String(selection.summary).slice(0, 300)}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n')
 
   try {
     const leadId = await savePlannerLead({
@@ -91,6 +109,7 @@ export async function POST(req: Request) {
         query: query || null,
         selectedPackage: selectedPackage || (packageName ? { name: packageName } : null),
         shownMatches,
+        selection,
         sessionId: body?.sessionId ? str(body.sessionId, 80) : null,
       },
       activityId,

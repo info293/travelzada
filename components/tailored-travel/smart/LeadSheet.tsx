@@ -22,11 +22,18 @@ interface LeadSheetProps {
   query?: string
   activityId?: string | null
   shownMatches?: Array<{ id: string; name: string; score: number }>
-  source: 'AI Planner' | 'AI Planner – Smart search' | 'AI Planner – Game'
+  source: 'AI Planner' | 'AI Planner – Smart search' | 'AI Planner – Game' | 'AI Search'
+  /** Title of the sheet (default "Get this plan on WhatsApp") */
+  heading?: string
+  /** Line under the title instead of the package name/price */
+  subtitle?: string
+  /** What they picked on AI Search (flight / hotel / whole trip) — saved on the lead for the sales team */
+  selection?: Record<string, unknown> | null
+  defaultTravelDate?: string
 }
 
 /** Bottom sheet (mobile) / centred card (desktop): name + phone (+ optional date) → lead → WhatsApp */
-export default function LeadSheet({ open, onClose, pkg, prefs, query, activityId, shownMatches, source }: LeadSheetProps) {
+export default function LeadSheet({ open, onClose, pkg, prefs, query, activityId, shownMatches, source, heading, subtitle, selection, defaultTravelDate }: LeadSheetProps) {
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
   const [travelDate, setTravelDate] = useState('')
@@ -39,6 +46,7 @@ export default function LeadSheet({ open, onClose, pkg, prefs, query, activityId
   useEffect(() => {
     if (!open) return
     startedAt.current = Date.now()
+    if (defaultTravelDate) setTravelDate((d) => d || defaultTravelDate)
     setStatus('idle')
     setError(null)
     const t = setTimeout(() => nameRef.current?.focus(), 250)
@@ -48,9 +56,11 @@ export default function LeadSheet({ open, onClose, pkg, prefs, query, activityId
       clearTimeout(t)
       window.removeEventListener('keydown', onKey)
     }
-  }, [open, onClose])
+  }, [open, onClose]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const waText = pkg
+  const waText = selection?.summary
+    ? `Hi Travelzada! I'm ${name || 'interested'} — please help me book: ${String(selection.summary)}${travelDate ? ` (from ${travelDate})` : ''}.`
+    : pkg
     ? `Hi Travelzada! I'm ${name || 'interested'} — please share the "${pkg.name}" plan${pkg.nights ? ` (${pkg.nights} nights)` : ''}${travelDate ? ` for ${travelDate}` : ''}.`
     : `Hi Travelzada! I'm ${name || 'planning a trip'} — please help me plan a couple trip${query ? `: "${query}"` : ''}.`
 
@@ -76,6 +86,7 @@ export default function LeadSheet({ open, onClose, pkg, prefs, query, activityId
           shownMatches,
           sessionId: getPlannerSessionId(),
           source,
+          selection: selection || undefined,
           honeypot,
           startedAt: startedAt.current,
         }),
@@ -136,8 +147,10 @@ export default function LeadSheet({ open, onClose, pkg, prefs, query, activityId
               </div>
             ) : (
               <form onSubmit={submit} noValidate>
-                <h3 className="text-xl font-semibold text-gray-900 pr-10">Get this plan on WhatsApp</h3>
-                {pkg ? (
+                <h3 className="text-xl font-semibold text-gray-900 pr-10">{heading || 'Get this plan on WhatsApp'}</h3>
+                {subtitle ? (
+                  <p className="text-sm text-gray-600 mt-1">{subtitle}</p>
+                ) : pkg ? (
                   <p className="text-sm text-gray-600 mt-1">
                     <span className="font-medium text-bordeaux-600">{pkg.name}</span>
                     {pkg.pricePerPerson ? ` · ${formatINR(pkg.pricePerPerson)} per person` : ''}

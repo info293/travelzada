@@ -9,7 +9,7 @@
 import { addDoc, collection, doc, serverTimestamp, updateDoc } from 'firebase/firestore'
 import { db } from '@/lib/firebase'
 
-export type PlannerActivityType = 'smart_search' | 'wizard_search' | 'itinerary_upload'
+export type PlannerActivityType = 'smart_search' | 'wizard_search' | 'itinerary_upload' | 'ai_search'
 
 export interface PlannerActivity {
   type: PlannerActivityType
@@ -46,6 +46,16 @@ export async function logPlannerActivity(activity: PlannerActivity): Promise<str
   } catch (err) {
     console.warn('[planner] could not log activity:', (err as Error)?.message)
     return null
+  }
+}
+
+/** Add details to an activity after the fact (e.g. the live prices an AI Search showed). Best effort. */
+export async function notePlannerActivity(id: string | null | undefined, fields: Record<string, unknown>): Promise<void> {
+  if (!id) return
+  try {
+    await updateDoc(doc(db, 'planner_activity', id), clean(fields) as Record<string, any>)
+  } catch (err) {
+    console.warn('[planner] could not update activity:', (err as Error)?.message)
   }
 }
 

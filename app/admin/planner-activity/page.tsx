@@ -34,14 +34,17 @@ interface Activity {
   userAgent: string | null
   leadId: string | null
   createdAt: any
+  /** AI Search: what the live flight / hotel search returned */
+  live: { flights?: Record<string, any>; hotels?: Record<string, any> } | null
 }
 
-type Filter = 'all' | 'itinerary_upload' | 'smart_search' | 'wizard_search' | 'leads' | 'anonymous'
+type Filter = 'all' | 'itinerary_upload' | 'smart_search' | 'wizard_search' | 'ai_search' | 'leads' | 'anonymous'
 
 const TYPE_META: Record<string, { label: string; tone: 'wine' | 'purple' | 'blue' | 'gray' }> = {
   itinerary_upload: { label: 'Itinerary upload', tone: 'wine' },
   smart_search: { label: 'Smart search', tone: 'purple' },
   wizard_search: { label: 'Wizard search', tone: 'blue' },
+  ai_search: { label: 'AI Search', tone: 'gray' },
 }
 const typeMeta = (t: string) => TYPE_META[t] || { label: t || 'Other', tone: 'gray' as const }
 
@@ -61,6 +64,7 @@ function destinationOf(a: Activity): string {
   const d = p?.destinations
   if (Array.isArray(d) && d.length) return d.slice(0, 3).join(', ')
   if (typeof p?.destination === 'string') return p.destination
+  if (a.details?.intent?.destination?.name) return a.details.intent.destination.name
   return x?.country || ''
 }
 
@@ -88,6 +92,7 @@ function mapDoc(id: string, d: any): Activity {
     userAgent: d.userAgent || null,
     leadId: d.leadId || null,
     createdAt: d.createdAt || d.createdAtIso || null,
+    live: d.live && typeof d.live === 'object' ? d.live : null,
   }
 }
 
@@ -152,6 +157,7 @@ export default function PlannerActivityPage() {
     itinerary_upload: items.filter((a) => a.type === 'itinerary_upload').length,
     smart_search: items.filter((a) => a.type === 'smart_search').length,
     wizard_search: items.filter((a) => a.type === 'wizard_search').length,
+    ai_search: items.filter((a) => a.type === 'ai_search').length,
     leads: items.filter((a) => a.leadId).length,
     anonymous: items.filter((a) => !a.leadId).length,
   }), [items])
@@ -161,9 +167,9 @@ export default function PlannerActivityPage() {
     return items.filter((a) => {
       if (filter === 'leads' && !a.leadId) return false
       if (filter === 'anonymous' && a.leadId) return false
-      if (['itinerary_upload', 'smart_search', 'wizard_search'].includes(filter) && a.type !== filter) return false
+      if (['itinerary_upload', 'smart_search', 'wizard_search', 'ai_search'].includes(filter) && a.type !== filter) return false
       if (!q) return true
-      return [a.summary, destinationOf(a), a.matches[0]?.name, a.fileName, a.details?.extraction?.agency, a.details?.query, a.details?.text]
+      return [a.summary, destinationOf(a), a.matches[0]?.name, a.fileName, a.details?.extraction?.agency, a.details?.query, a.details?.text, a.details?.prompt]
         .some((v) => String(v || '').toLowerCase().includes(q))
     })
   }, [items, filter, search])
@@ -190,6 +196,7 @@ export default function PlannerActivityPage() {
     { value: 'itinerary_upload', label: 'Itinerary uploads', count: counts.itinerary_upload },
     { value: 'smart_search', label: 'Smart searches', count: counts.smart_search },
     { value: 'wizard_search', label: 'Wizard searches', count: counts.wizard_search },
+    ...(counts.ai_search ? [{ value: 'ai_search' as Filter, label: 'AI Search', count: counts.ai_search }] : []),
     { value: 'leads', label: 'Became leads', count: counts.leads },
     { value: 'anonymous', label: 'Anonymous', count: counts.anonymous },
   ]
@@ -306,7 +313,8 @@ function ActivityDrawer({ activity: a, onClose }: { activity: Activity | null; o
   const c = a.details?.comparison
   const prefs = a.details?.prefs || a.details?.preferences
   const statusById = new Map<string, any>((c?.items || []).map((i: any) => [i.id, i]))
-  const other = Object.fromEntries(Object.entries(a.details || {}).filter(([k]) => !['extraction', 'comparison', 'prefs', 'preferences', 'pastedText'].includes(k)))
+  const other = Object.fromEntries(Object.entries(a.details || {}).filter(([k]) => !['extraction', 'comparison', 'prefs', 'preferences', 'pastedText', 'intent', 'prompt'].includes(k)))
+  const it = a.type === 'ai_search' ? a.details?.intent : null
 
   return (
     <Drawer
@@ -403,6 +411,41 @@ function ActivityDrawer({ activity: a, onClose }: { activity: Activity | null; o
               <ul className="space-y-1 text-gray-500">{(x.exclusions || []).map((it: string, i: number) => <li key={i}>✕ {it}</li>)}</ul>
             </div>
             {(x.notes || []).length > 0 && <ul className="mt-2 list-disc pl-5 text-xs text-gray-500">{x.notes.map((n: string, i: number) => <li key={i}>{n}</li>)}</ul>}
+          </Block>
+        )}
+
+        {it && (
+          <Block title="What they asked for">
+            {a.details?.prompt && <p className="mb-2 rounded-xl bg-gray-50 p-3 text-gray-800">“{a.details.prompt}”</p>}
+            <KV
+              rows={[
+                ['From', it.origin ? `${it.origin.city} (${it.origin.iata})${it.originAssumed ? ' · guessed' : ''}` : '—'],
+                ['To', it.destination ? [it.destination.name, it.destination.country].filter(Boolean).join(', ') : it.unsupportedDestination || '—'],
+                ['Dates', `${it.departDate || '?'}${it.returnDate ? ' → ' + it.returnDate : ' (one way)'} · ${it.nights} nights${it.datesAssumed ? ' · guessed' : ''}`],
+                ['Travellers', `${it.adults} adult${it.adults === 1 ? '' : 's'}${it.children ? `, ${it.children} child${it.children === 1 ? '' : 'ren'}` : ''}`],
+                ['Hotel', [it.hotelStars?.length ? `${it.hotelStars.join('/')}★` : '', it.hotelType && it.hotelType !== 'any' ? it.hotelType : '', (it.hotelWishes || []).join(', ')].filter(Boolean).join(' · ') || '—'],
+                ['Budget', it.budgetTotal ? `₹${Math.round(it.budgetTotal).toLocaleString('en-IN')} total` : '—'],
+                ['Occasion', it.occasion || '—'],
+              ]}
+            />
+            {a.live && (
+              <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                {a.live.flights && (
+                  <div className="rounded-xl border border-gray-200 p-3 text-xs text-gray-600">
+                    <p className="font-semibold text-gray-800">Flights shown{a.live.flights.sample ? ' (sample)' : ''}</p>
+                    <p>{a.live.flights.route} · {a.live.flights.count} options · {a.live.flights.status}</p>
+                    {a.live.flights.cheapestPerAdult ? <p>From ₹{Math.round(a.live.flights.cheapestPerAdult).toLocaleString('en-IN')} per adult</p> : null}
+                  </div>
+                )}
+                {a.live.hotels && (
+                  <div className="rounded-xl border border-gray-200 p-3 text-xs text-gray-600">
+                    <p className="font-semibold text-gray-800">Hotels shown{a.live.hotels.sample ? ' (sample)' : ''}</p>
+                    <p className="truncate" title={a.live.hotels.query || ''}>{a.live.hotels.query || '—'} · {a.live.hotels.count} · {a.live.hotels.status}</p>
+                    {a.live.hotels.cheapestPerNight ? <p>From ₹{Math.round(a.live.hotels.cheapestPerNight).toLocaleString('en-IN')} per night</p> : null}
+                  </div>
+                )}
+              </div>
+            )}
           </Block>
         )}
 

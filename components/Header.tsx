@@ -75,6 +75,7 @@ export default function Header() {
   const navItems = [
     { href: '/', label: 'Home' },
     { href: '/tailored-travel', label: 'AI Planner' },
+    { href: '/ai-search', label: 'AI Search' },
     { href: '/destinations', label: 'Destinations' },
     // { href: '/blog', label: 'Blog' },
     { href: '/contact', label: 'Contact' },

@@ -40,6 +40,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         '/our-story',
         '/press',
         '/tailored-travel',
+        '/ai-search',
         '/case-study',
     ].map((route) => ({
         url: `${baseUrl}${route}`,
